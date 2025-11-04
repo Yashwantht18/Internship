@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QR Code Generator</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: "Poppins", sans-serif;
+      background: radial-gradient(circle at top left, #0f172a, #1e293b);
+      color: #f8fafc;
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .wrapper {
+      display: flex;
+      flex-direction: row;
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(12px);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+      max-width: 850px;
+      width: 100%;
+    }
+
+    .form-side {
+      flex: 1.2;
+      padding: 40px 35px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .preview-side {
+      flex: 1;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 30px;
+    }
+
+    h1 {
+      font-size: 26px;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+
+    p {
+      font-size: 14px;
+      color: #94a3b8;
+      margin-bottom: 25px;
+    }
+
+    label {
+      font-size: 14px;
+      margin-bottom: 6px;
+      color: #e2e8f0;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 10px 14px;
+      font-size: 15px;
+      border-radius: 10px;
+      border: none;
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      outline: none;
+      margin-bottom: 15px;
+    }
+
+    input::placeholder { color: #cbd5e1; }
+
+    .buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    button {
+      flex: 1;
+      border: none;
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+      transition: 0.3s ease;
+    }
+
+    #generate {
+      background: linear-gradient(135deg, #3b82f6, #0ea5e9);
+    }
+
+    .secondary {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      opacity: 0.9;
+    }
+
+    .preview-side h2 {
+      margin-bottom: 15px;
+      font-size: 20px;
+      color: white;
+    }
+
+    .qr-box {
+      background: #fff;
+      border-radius: 12px;
+      padding: 10px;
+      width: 230px;
+      height: 230px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    #status {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+
+    @media (max-width: 768px) {
+      .wrapper { flex-direction: column; }
+      .preview-side { order: -1; padding: 25px; }
+      .qr-box { width: 200px; height: 200px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="form-side">
+      <h1>QR Code Generator</h1>
+      <p>Create instant QR codes for text, links, or data.</p>
+
+      <label for="data">Enter Text or URL</label>
+      <input id="data" type="text" placeholder="https://example.com" value="https://example.com" />
+
+      <label for="size">Size (px)</label>
+      <input id="size" type="number" min="100" max="1000" value="300" />
+
+      <label for="ec">Error Correction</label>
+      <select id="ec">
+        <option value="L">L - Low</option>
+        <option value="M" selected>M - Medium</option>
+        <option value="Q">Q - Quartile</option>
+        <option value="H">H - High</option>
+      </select>
+
+      <div class="buttons">
+        <button id="generate">Generate</button>
+        <button class="secondary" id="download" disabled>Download</button>
+        <button class="secondary" id="copy" disabled>Copy</button>
+      </div>
+    </div>
+
+    <div class="preview-side">
+      <h2>Live Preview</h2>
+      <div class="qr-box">
+        <img id="qrImage" alt="QR Preview" src="">
+      </div>
+      <div id="status">No QR generated yet.</div>
+    </div>
+  </div>
+
+  <script>
+    const dataInput = document.getElementById('data');
+    const sizeInput = document.getElementById('size');
+    const ecInput = document.getElementById('ec');
+    const generateBtn = document.getElementById('generate');
+    const qrImage = document.getElementById('qrImage');
+    const status = document.getElementById('status');
+    const downloadBtn = document.getElementById('download');
+    const copyBtn = document.getElementById('copy');
+
+    function buildQrUrl(text, size, ec) {
+      const encoded = encodeURIComponent(text);
+      const s = Math.max(100, Math.min(1000, Number(size) || 300));
+      return `https://api.qrserver.com/v1/create-qr-code/?size=${s}x${s}&data=${encoded}&ecc=${ec}`;
+    }
+
+    async function generateQR() {
+      const text = dataInput.value.trim();
+      if (!text) {
+        status.textContent = 'Please enter text or URL.';
+        qrImage.src = '';
+        downloadBtn.disabled = copyBtn.disabled = true;
+        return;
+      }
+      const size = sizeInput.value;
+      const ec = ecInput.value;
+      const url = buildQrUrl(text, size, ec);
+      status.textContent = 'Generating...';
+      qrImage.src = url;
+      qrImage.onload = () => {
+        status.textContent = `QR Ready (${size}px, ECC ${ec})`;
+        downloadBtn.disabled = copyBtn.disabled = false;
+      };
+    }
+
+    async function downloadQR() {
+      const src = qrImage.src;
+      if (!src) return;
+      const resp = await fetch(src);
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const name = (dataInput.value || 'qr').replace(/[^a-z0-9_\-\.]/gi, '_').slice(0, 50);
+      a.href = url;
+      a.download = `${name}.png`;
+      a.click();
+      URL.revokeObjectURL(url);
+      status.textContent = 'Download started.';
+    }
+
+    async function copyImage() {
+      try {
+        const resp = await fetch(qrImage.src);
+        const blob = await resp.blob();
+        await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+        status.textContent = 'Copied to clipboard.';
+      } catch (err) {
+        status.textContent = 'Copy failed.';
+      }
+    }
+
+    generateBtn.addEventListener('click', generateQR);
+    downloadBtn.addEventListener('click', downloadQR);
+    copyBtn.addEventListener('click', copyImage);
+    window.addEventListener('load', generateQR);
+  </script>
+</body>
+</html>
